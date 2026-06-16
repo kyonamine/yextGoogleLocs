@@ -18,6 +18,7 @@ from asyncDeletePosts import asyncDeletePost
 from asyncGetVOptions import getVOptions
 from asyncGetFaq import getQuestions
 from asyncDeleteFaq import asyncDeleteFaqs
+from asyncDeleteUrlYoutube import asyncDeleteUrlYoutube
 import asyncio
 import aiohttp
 
@@ -344,6 +345,8 @@ def writeLogs(name, dfLog):
 def fieldSpecificInfo(field):
     if field == 'Dupe FAQs':
         myStr = f'This only deletes questions posted by the merchant.\nIt will ensure that there is not more than 1 of the same FAQ on each listing. It will NOT delete all FAQs.'
+    elif field == 'YouTube URL':
+        myStr = f'This will clear the url_youtube attribute from each listing.'
     elif field == 'Logo':
         myStr = f'This will update logos for the provided IDs.'
     elif field == 'Update Primary Category':
@@ -629,7 +632,8 @@ async def main():
                 "Update Primary Category": ["All"],
                 "Service Items": ["All"],
                 "Get VOM": ["All"],
-                "Push Hilton Attributes": ["All"]
+                "Push Hilton Attributes": ["All"],
+                "YouTube URL": ["All"]
             }
         col1, col2 = st.columns([2, 1])
 
@@ -661,7 +665,7 @@ async def main():
             elif filterOption == 'Logo':
                 logoSourceUrl = st.text_input("Enter the URL of the logo you want to upload:")
             else: 
-                if field != 'All FAQs' and field != 'More Hours' and field != 'Regular Hours' and field != 'Special Hours' and field != 'Website URI' and field != 'Service Area' and field != 'Menu' and field != 'Get Verification Options' and field != 'Update Primary Category' and field != 'Service Items' and field != 'Get VOM' and field != 'Push Hilton Attributes':
+                if field != 'All FAQs' and field != 'More Hours' and field != 'Regular Hours' and field != 'Special Hours' and field != 'Website URI' and field != 'Service Area' and field != 'Menu' and field != 'Get Verification Options' and field != 'Update Primary Category' and field != 'Service Items' and field != 'Get VOM' and field != 'Push Hilton Attributes' and field != 'YouTube URL':
                     filterData = st.text_input("Enter filter (this is case sensitive):") # This would be for key text search
 
             token = st.text_input("Enter Google API Authorization token (No 'Bearer' included. Should start with 'ya29.'):")
@@ -818,6 +822,9 @@ async def main():
                 for i in listGoogleIds:
                     locationLog = pushHiltonAttributes(i, headers)
                     dfLog = pd.concat([dfLog, locationLog], ignore_index = True)
+
+            elif field == 'YouTube URL':
+                dfLog = await asyncDeleteUrlYoutube(listGoogleIds, headers)
 
             os.write(1,  f"Done!\n".encode())
             fileName = 'Streamlit_' + str(date.today()) + '_LogOutput.csv'
