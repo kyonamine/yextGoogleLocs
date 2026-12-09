@@ -62,7 +62,25 @@ def check_password():
         # Password correct.
         return True
 
+def parseGoogleIdsText(idsText):
+    ids = []
+    for raw_line in idsText.splitlines():
+        googleId = raw_line.strip()
+        if not googleId:
+            continue
+        if not googleId.isdigit():
+            st.error('Error: Google ID values must be numeric, one per line.')
+            exitApp(2)
+        ids.append(googleId)
+
+    if not ids:
+        st.error('Error: Add at least one Google ID.')
+        exitApp(2)
+    return pd.DataFrame({'Google ID': ids})
+
 def parseIdsText(idsText, field):
+    if field == 'Locations':
+        return parseGoogleIdsText(idsText)
     rows = []
     for raw_line in idsText.splitlines():
         line = raw_line.strip()
@@ -94,12 +112,28 @@ def uploadFile(field, input_method):
     exampleSheet = 'https://docs.google.com/spreadsheets/d/18tJfjrlZFd3qQT5ZTnz3eIw5v6KSILTBN-Ol9G7sFLo/edit#gid=0'
 
     if input_method == 'Upload CSV':
-        uploaded_file = st.file_uploader("Provide a file with IDs. Make sure the CSV file has headers of \"Yext ID\" (first) and \"Google ID\" (second).", 
+        uploadPrompt = "Provide a file with IDs. Make sure the CSV file has headers of \"Yext ID\" (first) and \"Google ID\" (second)."
+        if field == 'Locations':
+            uploadPrompt = "Provide a file with Google location IDs. Make sure the CSV file has a header of \"Google ID\" (a \"Yext ID\" column is not needed)."
+        uploaded_file = st.file_uploader(uploadPrompt,
                                         type = ['csv', 'txt'],
                                         help = 'It\'s recommended to use a Google Sheet [in this format](%s) and download as a CSV.' % exampleSheet)
 
         if uploaded_file is None:
             return None
+
+        if field == 'Locations':
+            dataframe = pd.read_csv(uploaded_file, dtype = {'Google ID': str})
+            if 'Google ID' not in dataframe.columns:
+                st.error("Error: Column should be titled \"Google ID\".")
+                exitApp(2)
+            googleIds = dataframe['Google ID'].dropna().astype(str).str.strip()
+            if googleIds.empty or not googleIds.str.isdigit().all():
+                st.error("Error: Values in column 'Google ID' should be numeric and non-empty.")
+                exitApp(2)
+            df = pd.DataFrame({'Google ID': googleIds})
+            st.write(df)
+            return df
 
         if field == 'Update Primary Category':
             df = pd.read_csv(uploaded_file, usecols=['Google ID'])
@@ -124,11 +158,18 @@ def uploadFile(field, input_method):
                 st.write(df)
         return df
 
-    ids_text = st.text_area(
-        "Paste IDs",
-        help = 'Enter one row per location as: Yext ID, Google ID',
-        placeholder = '123456, 98765432101234567890\n234567, 87654321012345678901'
-    )
+    if field == 'Locations':
+        ids_text = st.text_area(
+            "Paste Google IDs",
+            help = 'Enter one Google location ID per line',
+            placeholder = '98765432101234567890\n87654321012345678901'
+        )
+    else:
+        ids_text = st.text_area(
+            "Paste IDs",
+            help = 'Enter one row per location as: Yext ID, Google ID',
+            placeholder = '123456, 98765432101234567890\n234567, 87654321012345678901'
+        )
     if not ids_text.strip():
         return None
 
@@ -140,7 +181,7 @@ def parseFile(df, field):
     if df is None:
         st.error('Need a CSV upload or pasted IDs!')
         exitApp(2)
-    if field != 'Update Primary Category':
+    if field not in ('Update Primary Category', 'Locations'):
         listGoogleIds = df['Google ID'].tolist()
         listYextIds = df['Yext ID'].tolist()
     else:
