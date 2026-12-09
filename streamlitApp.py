@@ -890,6 +890,9 @@ async def main():
             fileName = 'Streamlit_' + str(date.today()) + '_LogOutput.csv'
             logCsv = writeLogs(fileName, dfLog)
             
+            if field == 'Locations' and len(listGoogleIds) <= 10:
+                st.dataframe(dfLog)
+
             downloadButton = st.download_button("Click to Download Logs", logCsv, file_name = fileName, mime = "text/csv", key = 'Download Logs')
             # db_ref = db.collection("appRuns")
             # new_doc_ref = db_ref.add({
