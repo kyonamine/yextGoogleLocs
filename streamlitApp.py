@@ -285,7 +285,7 @@ def parseLocalPostsResponse(accountNum, df, externalId, filterType, filterData, 
     # Search for posts that meet the criteria
     if filterType == 'createTime':
         try:
-            df['createTime'] = pd.to_datetime(df['createTime']).dt.tz_localize(None)
+            df['createTime'] = pd.to_datetime(df['createTime'], format='ISO8601').dt.tz_localize(None)
             filterData = pd.to_datetime(filterData)
             filtered_df = filterByDate(df, myRange, 'createTime', filterData)
         except ValueError as e:
@@ -366,6 +366,8 @@ def filterByDate(df, option, columnName, filterData):
         filtered_df = df[df[columnName].dt.date <= filterData]
     elif option == 'After':
         filtered_df = df[df[columnName].dt.date > filterData]
+    elif option == 'On':
+        filtered_df = df[df[columnName].dt.date == filterData]
     else:
         filtered_df = df[df[columnName].dt.date >= filterData]
     return filtered_df
@@ -704,7 +706,7 @@ async def main():
             if filterOption == 'createTime':
                 daterange = st.radio(
                     "Select time filter",
-                    ('Before', 'On or Before', 'After', 'On or After'))
+                    ('Before', 'On or Before', 'After', 'On or After', 'On'))
                 filterData = st.date_input("What date should we use? (You can use a date in the future):", value = None)
             elif filterOption == 'placeActionType':
                 placeActionTypeFilter = st.radio(
@@ -758,6 +760,8 @@ async def main():
                                 locationLog = pd.DataFrame({'Google Location ID': [i], 'localPostId': [response], 'API Response Code': ['-1']})
                             elif 'Could not find location' in response:
                                 locationLog = pd.DataFrame({'Google Location ID': [i], 'localPostId': [response], 'API Response Code': ['404']})
+                            else:
+                                locationLog = pd.DataFrame({'Google Location ID': [i], 'localPostId': [response], 'API Response Code': ['Failed']})
                             dfLog = pd.concat([dfLog, locationLog], ignore_index = True)
                             continue
                         elif not isinstance(response, pd.DataFrame):
